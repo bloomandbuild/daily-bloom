@@ -56,14 +56,29 @@ function settingsPage(){return `<h1>A few settings ⚙️</h1><p class="sub">You
 function render(){shell(({today:todayPage,progress:progressPage,tips:tipsPage,settings:settingsPage})[page]())}
 function download(name,content,type){let blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
 let installPrompt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;});
-document.addEventListener('click',async e=>{let b=e.target.closest('[data-action]');if(!b)return;let a=b.dataset.action,d=today();
+document.addEventListener('change', e => {
+  if (e.target.id !== 'activity') return;
+  const custom = document.getElementById('customactivity');
+  if (!custom) return;
+  const isOther = e.target.value === 'Other';
+  custom.classList.toggle('hidden', !isOther);
+  if (isOther) custom.focus();
+  else custom.value = '';
+});
+  document.addEventListener('click',async e=>{let b=e.target.closest('[data-action]');if(!b)return;let a=b.dataset.action,d=today();
 if(a==='page'){page=b.dataset.page;render();return}if(a==='theme'){state.theme=state.theme==='dark'?'light':'dark'}
 else if(a==='check'){state.checks[d]=state.checks[d]||{};state.checks[d][b.dataset.id]=!state.checks[d][b.dataset.id]}
 else if(a==='addtask'){let text=$('newtask')?.value.trim();if(!text)return;state.tasks.push({id:'t'+Date.now(),text})}
 else if(a==='deltask'){state.tasks.splice(+b.dataset.index,1)}
 else if(a==='waterplus'||a==='waterminus'){state.water[d]=Math.max(0,(state.water[d]||0)+(a==='waterplus'?1:-1))}
-else if(a==='timer'){if(timerStart){let mins=Math.round((Date.now()-timerStart)/60000);clearInterval(timerTick);timerStart=null;if(mins>0)state.exercise.push({date:d,kind:timerKind,minutes:mins})}else{timerKind=$('activity')?.value||'Walk';timerStart=Date.now();timerTick=setInterval(()=>{let c=$('clock');if(c)c.textContent=timerText()},1000)}}
-else if(a==='addminutes'){let n=Number($('manualmins')?.value);if(!Number.isFinite(n)||n<1||n>600)return;state.exercise.push({date:d,kind:$('activity')?.value||'Walk',minutes:Math.round(n)})}
+else if(a==='timer'){if(timerStart){let mins=Math.round((Date.now()-timerStart)/60000);clearInterval(timerTick);timerStart=null;if(mins>0)state.exercise.push({date:d,kind:timerKind,minutes:mins})}else{const selected=$('activity')?.value||'Walk';
+const custom=$('customactivity')?.value.trim();
+if(selected==='Other'&&!custom){alert('Please enter the activity name first.');return}
+timerKind=selected==='Other'?custom:selected;;timerStart=Date.now();timerTick=setInterval(()=>{let c=$('clock');if(c)c.textContent=timerText()},1000)}}
+else if(a==='addminutes'){let n=Number($('manualmins')?.value);if(!Number.isFinite(n)||n<1||n>600)return;const selected=$('activity')?.value||'Walk';
+const custom=$('customactivity')?.value.trim();
+if(selected==='Other'&&!custom){alert('Please enter the activity name first.');return}
+state.exercise.push({date:d,kind:selected==='Other'?custom:selected,minutes:Math.round(n)})
 else if(a==='savesleep'){let n=Number($('sleephours')?.value);if(!Number.isFinite(n)||n<0||n>24)return;state.sleep=state.sleep.filter(x=>x.date!==d);state.sleep.push({date:d,hours:n})}
 else if(a==='addreminder'){let text=$('remtext')?.value.trim(),time=$('remtime')?.value;if(!text||!time)return;state.reminders.push({text,time})}
 else if(a==='delreminder'){state.reminders.splice(+b.dataset.index,1)}
