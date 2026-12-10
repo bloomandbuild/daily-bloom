@@ -78,7 +78,7 @@ timerKind=selected==='Other'?custom:selected;;timerStart=Date.now();timerTick=se
 else if(a==='addminutes'){let n=Number($('manualmins')?.value);if(!Number.isFinite(n)||n<1||n>600)return;const selected=$('activity')?.value||'Walk';
 const custom=$('customactivity')?.value.trim();
 if(selected==='Other'&&!custom){alert('Please enter the activity name first.');return}
-state.exercise.push({date:d,kind:selected==='Other'?custom:selected,minutes:Math.round(n)})
+state.exercise.push({date:d,kind:selected==='Other'?custom:selected,minutes:Math.round(n)})}
 else if(a==='savesleep'){let n=Number($('sleephours')?.value);if(!Number.isFinite(n)||n<0||n>24)return;state.sleep=state.sleep.filter(x=>x.date!==d);state.sleep.push({date:d,hours:n})}
 else if(a==='addreminder'){let text=$('remtext')?.value.trim(),time=$('remtime')?.value;if(!text||!time)return;state.reminders.push({text,time})}
 else if(a==='delreminder'){state.reminders.splice(+b.dataset.index,1)}
