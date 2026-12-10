@@ -50,7 +50,80 @@ placeholder="Enter your activity (e.g. dancing)"
 aria-label="Custom activity" style="margin-top:10px"><div class="big" id="clock">${timerText()}</div><div class="row"><button data-action="timer">${timerStart?'Stop & save':'Start timer'}</button><input id="manualmins" class="grow" type="number" min="1" max="600" placeholder="Minutes" inputmode="numeric"><button class="secondary" data-action="addminutes">Add</button></div><p class="muted">Logged today: ${minutes} minutes. Rest when you need to.</p></section>
 <section class="card"><h2>Sleep 🌙</h2><p class="muted">Record how long you slept, if you want to.</p><div class="row"><input id="sleephours" type="number" min="0" max="24" step="0.5" placeholder="Hours slept"><button data-action="savesleep">Save</button></div>${state.sleep.filter(x=>x.date===d).map(x=>`<div class="hist"><span>${x.hours} hours</span><span class="muted">Today</span></div>`).join('')}</section>
 ${reminders.length?`<section class="card"><h2>Reminder notes ⏰</h2>${reminders.map(r=>`<div class="hist"><span>${esc(r.time)} · ${esc(r.text)}</span><span class="pill">Due</span></div>`).join('')}<p class="muted">These appear when you open the app. They are not phone push notifications.</p></section>`:''}`}
-function progressPage(){let days=Array.from({length:7},(_,i)=>{let d=new Date();d.setDate(d.getDate()-6+i);return dateKey(d)});let active=days.filter(d=>state.exercise.some(x=>x.date===d)).length,total=days.reduce((a,d)=>a+state.exercise.filter(x=>x.date===d).reduce((b,x)=>b+x.minutes,0),0),avgSleep=state.sleep.filter(x=>days.includes(x.date));let completed=days.reduce((a,d)=>{let c=state.checks[d]||{};return a+state.tasks.filter(t=>c[t.id]).length},0),possible=days.length*state.tasks.length;return `<h1>Your progress 🌱</h1><p class="sub">A gentle look back at the last seven days.</p><section class="card"><h2>Your week</h2><div class="stats"><div class="stat"><small>Movement logged</small><b>${total} min</b></div><div class="stat"><small>Active days</small><b>${active}/7</b></div><div class="stat"><small>Checklist items</small><b>${possible?Math.round(completed/possible*100):0}%</b></div><div class="stat"><small>Sleep entries</small><b>${avgSleep.length}</b></div></div></section><section class="card"><h2>Movement by day</h2>${days.map(d=>{let n=state.exercise.filter(x=>x.date===d).reduce((a,x)=>a+x.minutes,0);return `<div class="hist"><span>${new Date(d+'T12:00:00').toLocaleDateString(undefined,{weekday:'short'})}</span><span>${n} min</span></div><div class="progress" style="margin:0 0 8px"><span style="width:${Math.min(n/60*100,100)}%"></span></div>`}).join('')}</section><section class="card"><h2>Recent sleep entries</h2>${state.sleep.slice(-7).reverse().map(x=>`<div class="hist"><span>${x.date}</span><b>${x.hours} h</b></div>`).join('')||'<p class="empty">Your sleep logs will show here.</p>'}</section>`}
+function progressPage(){
+  let days=Array.from({length:7},(_,i)=>{
+    let d=new Date();
+    d.setDate(d.getDate()-6+i);
+    return dateKey(d);
+  });
+
+  let active=days.filter(d=>state.exercise.some(x=>x.date===d)).length;
+  let total=days.reduce((a,d)=>a+state.exercise.filter(x=>x.date===d).reduce((b,x)=>b+x.minutes,0),0);
+  let avgSleep=state.sleep.filter(x=>days.includes(x.date));
+  let completed=days.reduce((a,d)=>{
+    let c=state.checks[d]||{};
+    return a+state.tasks.filter(t=>c[t.id]).length;
+  },0);
+  let possible=days.length*state.tasks.length;
+
+  let grouped=new Map();
+  state.exercise.filter(x=>days.includes(x.date)).forEach(x=>{
+    let key=JSON.stringify([x.date,x.kind]);
+    let item=grouped.get(key)||{date:x.date,kind:x.kind,minutes:0};
+    item.minutes+=Number(x.minutes)||0;
+    grouped.set(key,item);
+  });
+
+  let activityRows=Array.from(grouped.values()).sort((a,b)=>
+    b.date.localeCompare(a.date)
+  );
+
+  return `<h1>Your progress 🌱</h1>
+  <p class="sub">A gentle look back at the last seven days.</p>
+
+  <section class="card">
+    <h2>Your week</h2>
+    <div class="stats">
+      <div class="stat"><small>Movement logged</small><b>${total} min</b></div>
+      <div class="stat"><small>Active days</small><b>${active}/7</b></div>
+      <div class="stat"><small>Checklist items</small><b>${possible?Math.round(completed/possible*100):0}%</b></div>
+      <div class="stat"><small>Sleep entries</small><b>${avgSleep.length}</b></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Movement by day</h2>
+    ${days.map(d=>{
+      let n=state.exercise.filter(x=>x.date===d).reduce((a,x)=>a+x.minutes,0);
+      return `<div class="hist">
+        <span>${new Date(d+'T12:00:00').toLocaleDateString(undefined,{weekday:'short'})}</span>
+        <span>${n} min</span>
+      </div>
+      <div class="progress" style="margin:0 0 8px">
+        <span style="width:${Math.min(n/60*100,100)}%"></span>
+      </div>`;
+    }).join('')}
+  </section>
+
+  <section class="card">
+    <h2>Activity breakdown</h2>
+    ${activityRows.map(x=>`
+      <div class="hist">
+        <span>${x.date} · ${x.kind}</span>
+        <b>${x.minutes} min</b>
+      </div>
+    `).join('')||'<p class="empty">Your activity logs will show here.</p>'}
+  </section>
+
+  <section class="card">
+    <h2>Recent sleep entries</h2>
+    ${state.sleep.slice(-7).reverse().map(x=>`
+      <div class="hist">
+        <span>${x.date}</span>
+        <b>${x.hours} h</b>
+      </div>
+    `).join('')||'<p class="empty">Your sleep logs will show here.</p>'}
+  </section>`;}
 function tipsPage(){let tips=['Try linking a new habit to something you already do, like stretching gently after a study break.','Keep a glass or bottle of water nearby and drink throughout the day according to your needs.','A short break from sitting can help you feel refreshed. Choose movement that feels comfortable.','A calming bedtime routine can make it easier to wind down.','Missed a day? That is normal. You can simply start again today.'];let tip=tips[new Date().getDate()%tips.length];return `<h1>Little reminders 💌</h1><p class="sub">Friendly ideas, not rules or medical advice.</p><section class="card"><span class="pill">Today's gentle nudge</span><h2 style="margin-top:12px">${tip}</h2><p class="muted">Choose what feels useful. You do not need to do everything.</p></section><section class="card"><h2>Make your own reminder</h2><p class="muted">Add a note and time. It will appear in the app when you open it after that time.</p><input id="remtext" maxlength="70" placeholder="e.g. Take a screen break"><div class="row" style="margin-top:9px"><input id="remtime" type="time"><button data-action="addreminder">Save reminder</button></div></section><section class="card"><h2>Your reminders</h2>${state.reminders.map((r,i)=>`<div class="hist"><span>${esc(r.time)} · ${esc(r.text)}</span><button class="quiet" data-action="delreminder" data-index="${i}" aria-label="Delete reminder">✕</button></div>`).join('')||'<p class="empty">No reminders yet.</p>'}</section>`}
 function settingsPage(){return `<h1>A few settings ⚙️</h1><p class="sub">Your tracker, your choices.</p><section class="card"><h2>Manage checklist</h2>${state.tasks.map((t,i)=>`<div class="hist"><span>${esc(t.text)}</span><button class="quiet" data-action="deltask" data-index="${i}">Remove</button></div>`).join('')}</section><section class="card"><h2>Your data</h2><p class="muted">Your entries are stored in this browser on this device. Export a backup before clearing browser data or changing devices.</p><div class="row wrap"><button data-action="export">Export backup (JSON)</button><button class="secondary" data-action="csv">Export activity (CSV)</button></div><button class="quiet" style="margin-top:12px" data-action="clear">Clear all app data</button></section><section class="card"><h2>Install Daily Bloom</h2><p class="muted">If your browser offers an install option, you can add this web app to your home screen. Installation availability depends on your browser and hosting setup.</p><button class="secondary" data-action="install" id="installbtn">Install app</button><p class="muted" id="installhint">If no prompt appears, use your browser menu and choose “Add to Home screen” or “Install app”, if available.</p></section><section class="card"><h2>Privacy & wellbeing</h2><p class="muted">Daily Bloom is a personal habit tracker, not a medical service. It does not diagnose, treat or monitor medical conditions. Do not use it for urgent health concerns. No account or cloud sync is included in this free starter version.</p></section>`}
 function render(){shell(({today:todayPage,progress:progressPage,tips:tipsPage,settings:settingsPage})[page]())}
@@ -75,16 +148,53 @@ else if(a==='timer'){if(timerStart){let mins=Math.round((Date.now()-timerStart)/
 const custom=$('customactivity')?.value.trim();
 if(selected==='Other'&&!custom){alert('Please enter the activity name first.');return}
 timerKind=selected==='Other'?custom:selected;;timerStart=Date.now();timerTick=setInterval(()=>{let c=$('clock');if(c)c.textContent=timerText()},1000)}}
-else if(a==='addminutes'){let n=Number($('manualmins')?.value);if(!Number.isFinite(n)||n<1||n>600)return;const selected=$('activity')?.value||'Walk';
-const custom=$('customactivity')?.value.trim();
-if(selected==='Other'&&!custom){alert('Please enter the activity name first.');return}
-state.exercise.push({date:d,kind:selected==='Other'?custom:selected,minutes:Math.round(n)})}
+else if(a==='addminutes'){
+  let n=Number($('manualmins')?.value);
+  if(!Number.isFinite(n)||n<1||n>600)return;
+  const selected=$('activity')?.value||'Walk';
+  const custom=$('customactivity')?.value.trim();
+  if(selected==='Other'&&!custom){
+    alert('Please enter the activity name first.');
+    return;
+  }
+  state.exercise.push({
+    date:d,
+    kind:selected==='Other'?custom:selected,
+    minutes:Math.round(n)
+  });
+}
 else if(a==='savesleep'){let n=Number($('sleephours')?.value);if(!Number.isFinite(n)||n<0||n>24)return;state.sleep=state.sleep.filter(x=>x.date!==d);state.sleep.push({date:d,hours:n})}
 else if(a==='addreminder'){let text=$('remtext')?.value.trim(),time=$('remtime')?.value;if(!text||!time)return;state.reminders.push({text,time})}
 else if(a==='delreminder'){state.reminders.splice(+b.dataset.index,1)}
 else if(a==='export'){download('daily-bloom-backup.json',JSON.stringify(state,null,2),'application/json');return}
-else if(a==='csv'){let rows=[['date','activity','minutes'],...state.exercise.map(x=>[x.date,x.kind,x.minutes])];download('daily-bloom-activity.csv',rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n'),'text/csv');return}
-else if(a==='clear'){if(!confirm('Clear all Daily Bloom data from this browser? Export a backup first if you want to keep it.'))return;localStorage.removeItem(STORE);state={tasks:defaults,checks:{},water:{},sleep:[],exercise:[],reminders:[],notes:[],theme:'light'}}
+else if(a==='csv'){
+  const totals=new Map();
+
+  state.exercise.forEach(x=>{
+    const key=JSON.stringify([x.date,x.kind]);
+    const current=totals.get(key)||{
+      date:x.date,
+      kind:x.kind,
+      minutes:0
+    };
+    current.minutes+=Number(x.minutes)||0;
+    totals.set(key,current);
+  });
+
+  let rows=[
+    ['date','activity','minutes'],
+    ...Array.from(totals.values()).map(x=>[
+      x.date,x.kind,x.minutes
+    ])
+  ];
+
+  download(
+    'daily-bloom-activity.csv',
+    rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n'),
+    'text/csv'
+  );
+  return;
+}else if(a==='clear'){if(!confirm('Clear all Daily Bloom data from this browser? Export a backup first if you want to keep it.'))return;localStorage.removeItem(STORE);state={tasks:defaults,checks:{},water:{},sleep:[],exercise:[],reminders:[],notes:[],theme:'light'}}
 else if(a==='install'){if(installPrompt){installPrompt.prompt();await installPrompt.userChoice;installPrompt=null}else{alert('If supported, open your browser menu and choose Add to Home screen or Install app.')}}
 save();render();
 });
